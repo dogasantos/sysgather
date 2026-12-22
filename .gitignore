@@ -1,0 +1,4 @@
+*.o
+sysgather
+tests/test_sg
+*.dSYM/

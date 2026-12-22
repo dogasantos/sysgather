@@ -1,105 +1,116 @@
-sysgather - Linux Gather Information Tool
+# sysgather
 
-<table>
-    <tr>
-        <th>Version</th>
-        <td>Devel</td>
-    </tr>
-    <tr>
-        <th>Homepage</th>
-        <td>#</td>
-    </tr>
-    <tr>
-        <th>Github</th>
-        <td><a href="https://github.com/dogasantos/sysgather">https://github.com/dogasantos/sysgather</a></td>
-     <tr/>
-    <tr>
-        <th>Documentation</th>
-        <td><a href="#">https://github.com/dogasantos/sysgather/wiki</a></td>
-    </tr>
-    <tr>
-        <th>Code Documentation</th>
-        <td><a href="#">soon...</a></td>
-    </tr>
-    <tr>
-       <th>Author</th>
-       <td>Douglas S Santos</td>
-    </tr>
-    <tr>
-        <th>Twitter</th>
-        <td><a href="http://twitter.com/dogasantos">@dogasantos</a></td>
-    </tr>
-    <tr>
-        <th>date</th>
-        <td>2010</td>
-    </tr>
-    <tr>
-        <th>License</th>
-        <td>GNU GPL</a></td>
-    </tr>
-</table>
+Host information gathering for Linux, written in portable C with no runtime dependencies. It reads what a system exposes about itself and prints a single report in text, JSON or a grep-friendly flat list. It is meant for authorized post-access review on a pentest and for administrators auditing a host they manage.
 
-## Synopsis
+[![build](https://github.com/dogasantos/sysgather/actions/workflows/build.yml/badge.svg)](https://github.com/dogasantos/sysgather/actions/workflows/build.yml)
 
-sysgather is an open source tool designed to help pentesters on a post-intrusion information gathering process.
+## What it collects
 
-### Objectives
+Each section is one flag. Pick the sections you want, or `-a` for all.
 
-Gather information during a post-shell phase on a pentest.<br>
-Keep it simple
+| Flag | Section | Contents |
+|---|---|---|
+| `-e` | environment | host id, container runtime, distro, kernel, CPU, memory and uptime, risky mounts, kernel metrics, libc and compiler |
+| `-n` | network | interfaces with IPv4/IPv6 and prefix, nameservers, IP forwarding, routes, listening TCP/UDP ports with the owning process |
+| `-s` | security | ASLR, suid_dumpable, mmap_min_addr, NX, ASCII-armor, LSM state (SELinux, AppArmor, grsecurity, PaX), SUID/SGID files, world-writable files and directories, files carrying capabilities, interesting files, SSH private keys as base64 |
+| `-d` | services | init system, cron jobs, systemd units and timers, sudoers rules with NOPASSWD flagged, running processes |
+| `-u` | user | current user and groups, readable `/etc/shadow` hashes, interesting shell and MySQL history lines, credential files in `$HOME` |
 
-#### sysgather output 
-Current supporting Standard grepable and planned xml format, both printed on standar output.
+SUID files whose name matches a known GTFOBins binary are flagged. The filesystem is walked once for the whole security section, so a scan from `/` traverses the tree a single time.
 
-#### Credits
-base64 code:
-Nibble And A Half project page https://github.com/superwills/NibbleAndAHalf
+## Build
 
-#### This tool will collect
+Needs a C11 compiler, make and libc headers. No third-party libraries.
 
-<b>Core Itens</b><br>
-        - Processor info<br>
-        - Memory and load average<br>
-        - Mount points with special flags (nosuid,noexec,nfs shares,credentials, others)<br>
-        - Kernel version, compilation date, architecture<br>
-        - Kernel Metrics (Page Size, Child Max, Open Max, Stream Max, Phys Pages, Avphys Pages and others)<br>
-        - Libc Version and release<br>
-        - Gcc version<br>
-        - Linux distro<br>
-<b>Network Itens</b><br>
-        - Ipv4 address and cidr prefix on all interfaces<br>
-        - Ipv6 address and cidr prefix on all interfaces<br>
-        - Nameservers<br>
-        - Routing table<br>
-        - Router capability state<br>
-        - Open TCP and UDP ports<br>
-<b>Security Itens</b><br>
-        - Apparmor presence and state<br>
-        - Selinux presence and state<br>
-        - ASCII-Armor presence<br>
-        - GrSec presence <br>
-        - Pax Presence<br>
-        - Hids and Nids Presence <br>
-        - Suid Dumpable state <br>
-        - ASLR state <br>
-        - Minimal address map value <br>
-        - List all suid files <br>
-        - List all writable files <br>
-        - List all writable directories <br>
-        - List interesting files (htaccess, "password" named files, "users" named files, and others) <br>
-        - Ssh Keys <br>
-<b>Services Itens</b> <br>
-        - Ssh configuration <br>
-        - Snmp configuration <br>
-        - Sudoers configuration  <br>
-        - Available cronjobs <br>
-        - List all running process<br>
-<b>Mic Userspace Itens</b> <br>
-        - Current user (to keep record)  <br>
-        - Current bash_history interesting lines <br>
-        - Current mysql_history interesting lines <br>
-        - /etc/shadow interesting lines <br>
+```bash
+git clone https://github.com/dogasantos/sysgather.git
+cd sysgather
+make
+```
 
-#### Future work
-none, this is a dead project.
+Run the unit tests with `make test`. Install to `/usr/local/bin` with `make install` (honors `PREFIX` and `DESTDIR`).
 
+## Usage
+
+```
+sysgather [options] <sections>
+
+Sections:
+  -e    environment   system, kernel and hardware
+  -n    network       interfaces, routes and listening ports
+  -s    security      hardening state and risky files
+  -d    services      cron, systemd, sudoers and processes
+  -u    user          current user, history and credentials
+  -a    all           run every section
+
+Options:
+  -f, --format FORMAT  text (default), json or grep
+  -o, --output FILE    write to FILE instead of stdout
+  -h, --help           show this help
+  -V, --version        show the version
+```
+
+Examples:
+
+```bash
+sysgather -a                      # everything, as text
+sysgather -snu -f json            # three sections, as JSON
+sysgather -a -f grep | grep suid  # flat key/value, one finding per line
+sysgather -a -f json -o host.json # save the report
+```
+
+## Output formats
+
+The same data renders three ways from one pass. Text is for reading on a terminal. JSON is for pipelines and `jq`. Grep is a flat `section.path<TAB>value` list for `awk`, `cut` and `grep`.
+
+Text:
+
+```
+[*] Security
+  + Aslr: full
+  + Nx: present
+  + Suid sgid files
+    - /usr/bin/passwd (root:root 4755)
+    - /usr/bin/sudo (root:root 4755) [GTFOBins]
+```
+
+JSON:
+
+```json
+{
+  "environment": {
+    "distro": "Debian GNU/Linux 12 (bookworm)",
+    "kernel": { "release": "6.1.0", "machine": "x86_64", "hostname": "web01" },
+    "container": "docker"
+  },
+  "network": {
+    "listening_ports": [ "tcp 0.0.0.0:22 pid=712 (sshd)" ]
+  }
+}
+```
+
+Grep:
+
+```
+network.interfaces.0	eth0: 172.17.0.7/16
+network.ip_forwarding	enabled
+security.suid_sgid_files.0	/usr/bin/passwd (root:root 4755)
+```
+
+## Design
+
+The code is split into a small core and one file per section under `src/`.
+
+- `sg.h` is the contract every collector builds against.
+- `node.c` holds the document tree and the three renderers.
+- `util.c` has the string, file and identity helpers.
+- `walk.c` is the single-pass filesystem walk.
+- `environ.c`, `network.c`, `security.c`, `services.c`, `user.c` are the collectors.
+
+A collector returns a tree of nodes and never prints. The format is chosen once, at render time, so adding a section or a fourth format touches one place. The build turns on `-Wall -Wextra`, `-D_FORTIFY_SOURCE=2`, stack protector and PIE, and CI runs the binary under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+## Credits
+
+Base64 encoding uses [NibbleAndAHalf](https://github.com/superwills/NibbleAndAHalf) by William Sherif, under its zlib-style license (`src/base64.h`).
+
+Author: Douglas Santos ([@dogasantos](https://github.com/dogasantos)). Licensed under the GNU GPL.

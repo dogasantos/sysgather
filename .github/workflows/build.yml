@@ -1,0 +1,39 @@
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compiler versions
+        run: cc --version
+
+      - name: Unit tests
+        run: make test
+
+      - name: Build
+        run: make
+
+      - name: Smoke test, every section as JSON
+        run: |
+          set -o pipefail
+          ./sysgather -a -f json | python3 -m json.tool > /dev/null
+          echo "JSON is well formed."
+
+      - name: Smoke test, text and grep
+        run: |
+          ./sysgather -enu > /dev/null
+          ./sysgather -a -f grep > /dev/null
+
+      - name: Build with sanitizers
+        run: |
+          make clean
+          make CFLAGS="-std=c11 -O1 -g -fsanitize=address,undefined"
+          ./sysgather -a -f json > /dev/null
