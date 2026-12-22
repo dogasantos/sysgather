@@ -113,4 +113,4 @@ A collector returns a tree of nodes and never prints. The format is chosen once,
 
 Base64 encoding uses [NibbleAndAHalf](https://github.com/superwills/NibbleAndAHalf) by William Sherif, under its zlib-style license (`src/base64.h`).
 
-Author: Douglas Santos ([@dogasantos](https://github.com/dogasantos)). Licensed under the GNU GPL.
+Author: Douglas Santos ([@dogasantos](https://github.com/dogasantos)). First published in 2010. Licensed under the GNU GPL.
